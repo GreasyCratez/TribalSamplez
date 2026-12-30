@@ -1,0 +1,18 @@
+{
+  "name": "Tribal Samplez",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "TrSm",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Drum",
+  "file32": "VST/tribal-samplez-arm32.so",
+  "file64": "VST/tribal-samplez-arm64.so",
+  "description": "Twelve-part sample drum machine with a 64-step sequencer: nine one-shot parts for your own WAV files, a slice part that cuts a loop over the steps and follows the tempo, and an accent part. Pitch, filter, level, pan, start, end, reverse and roll per part, eleven insert effects, a cross-fed delay, motion sequences, resampling of its own output, 64 patterns and a song. About forty sounds of our own come with it.",
+  "author": "GreasyCratez",
+  "url": "https://greasy.wtf/cratez",
+  "license": "MIT"
+}

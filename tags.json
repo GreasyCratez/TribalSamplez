@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "tribal-samplez",
+  "kind": "instrument",
+  "style": "drum-machine",
+  "family": "Sampler",
+  "tags": ["drums", "sampler", "step-sequencer", "slicer", "sampling", "p-locks"],
+  "clap": ["instrument", "drum-machine", "sampler", "stereo"],
+  "vst3": "Instrument|Drum|Sampler"
+}
