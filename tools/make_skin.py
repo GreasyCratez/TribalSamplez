@@ -625,10 +625,13 @@ for num, (PAGE, fn, sub) in enumerate(panel.TABS):
     boxes = {"PANEL": panel_page, "STEPS": steps_page, "GRID 1": grid_page, "GRID 2": grid_page, "SONG": song_page, "MIX": mix_page, "PADS": pads_page, "SAMPLE": sample_page}[PAGE]()
     assets["page_%d.png" % num] = bg.convert("RGB")
     rows = PAGE in panel.QROWS
+    cols = panel.QLINKS.get(PAGE, [])
+    if PAGE == "SAMPLE":   # Sample Bank beside Part (which slot it loads into) on the Q-Links: all a host without a touch screen has
+        cols = [["sbank", "part"] + cols[0][:2], cols[1], cols[0][2:]]
     tabs.append(obj(("version", 1), ("tabName", PAGE), ("fnKeyIndex", fn), ("fnKeySubIndex", sub),
                     ("componentDefinition", comp([], kids, argb(G.ALU), bg_image="page_%d.png" % num)), ("qlinkBoundsData", boxes)))
     links.append(obj(("Tab", fn + 1), ("SubTab", sub + 1), ("Bank Direction", "RowTopDown" if rows else "Column"),
-                     ("Q-Links", qmap(panel.QROWS[PAGE] if rows else panel.QLINKS.get(PAGE, []), rows))))
+                     ("Q-Links", qmap(panel.QROWS[PAGE] if rows else cols, rows))))
     im = bg.copy()
     im.alpha_composite(fg)
     name = "%d-%s" % (num + 1, PAGE.replace(" ", "_"))
@@ -647,7 +650,7 @@ for a in range(len(touch)):
             sys.exit("touch areas overlap on page %d: %s %s / %s %s" % (ta + 1, na, p, nb, q))
 assert not wide, "texts too wide for their place: %s" % wide
 OFF_PANEL = {"pattern", "tempo", "scale", "acclen", "metro", "start", "protect", "notes", "chan", "velo", "knobs", "base", "view", "bank", "octave", "songpos",
-             "sview", "fxtype", "rtype"}    # the dial, Select, Shift + a step key and the Effect key set these
+             "sview", "fxtype", "rtype", "sbank"}    # the dial, Select, Shift + a step key and the Effect key set these
 OFF_PANEL |= {"%s_%s" % (q[0], k) for q in panel.PARTS for k in ("pitch", "filter", "start", "end", "rev", "fx", "smp", "roll", "mot", "len")}     # the knobs stand for these
 missing = [q["id"] for q in Q if q["group"] != "live" and q["id"] not in placed and q["id"] not in OFF_PANEL]
 assert not missing, "not on any page: %s" % missing

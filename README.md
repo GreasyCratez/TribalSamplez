@@ -1,4 +1,4 @@
-# GreasyCratez Tribal Samplez 0.1.0
+# GreasyCratez Tribal Samplez 0.1.2
 
 ![Tribal Samplez](docs/screenshots/tribal-samplez.png)
 
@@ -27,6 +27,7 @@ slot and saves it as `Tribal Samplez Samples/Resample NNN.wav` on the drive. It 
 
 - WAV only. The first 30 s of a file are used. All slots together hold about 109 s mono (54 s stereo); a file over that is refused.
 - A project keeps the file paths, not the audio. A file that has gone is shown as `?name`; the rest plays on.
+- **Without a touch screen:** put the files in `Content/Banks` inside the plugin folder. On the SAMPLE Q-Links turn **Part** to the part, then **Sample Bank** to a file: it loads into that part's slot at once. Added files? Turn the knob back to None and it looks again. Updating the plugin replaces that folder, so keep a copy of your files.
 - A resample stops after one pass of the pattern (running), or after 1.5 s of silence or a second press (stopped), 10 s at most.
 
 ## Start here
@@ -74,6 +75,8 @@ Needs the MPC Plugin SDK two folders up, Python with Pillow and NumPy, and zig. 
 
 ## Changes
 
+- 0.1.2: a `Banks` folder inside the plugin folder, with a Sample Bank knob on the SAMPLE Q-Links beside Part, so your files load without a touch screen. Tested on the MPC Key 61 (MPC OS 3.11.0.12).
+- 0.1.1: the starting Volume is 56 % instead of 80 %, so this plugin matches the other GreasyCratez instruments. Saved projects keep their volume.
 - 0.1.0: first public release.
 
 ## Contact

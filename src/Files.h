@@ -144,6 +144,7 @@ inline std::vector<BrowseEntry> listPlaces(const std::string& pluginFolder)
         add("Tribal Samplez Samples", drive + "/Tribal Samplez Samples");
         add(baseName(drive), drive);
     }
+    add("Banks", pluginFolder + "/Content/Banks");
 #if !defined(_WIN32)
     for (const char* root : { "/media", "/mnt" })
     {

@@ -15,6 +15,7 @@
 #include <chrono>
 #include <complex>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <memory>
@@ -377,6 +378,40 @@ int main(int argc, char** argv)
         const auto again = c.save(); check(again == d || again.size() == d.size(), "and saving again keeps its path: %.0f and %.0f bytes", (double)d.size(), (double)again.size());
         for (size_t cut = 0; cut < d.size(); cut += 37) { Rig e; e.load(std::vector<uint8_t>(d.begin(), d.begin() + cut)); e.run(0.01); }
         check(true, "cut-off projects load without harm", 0);
+    }
+    if (part(9))        // the Banks folder in the plugin's own folder, on the Sample Bank knob: no touch screen needed
+    {
+        namespace fs = std::filesystem;
+        const std::string dir = tmpDir() + "/banktest";
+        fs::remove_all(dir); fs::create_directories(dir + "/Content/Banks/In"); fs::create_directories(dir + "/Banks");
+        writeFile("banktest/Content/Banks/Alpha.wav", tone(220, 0.5), Buf()); writeFile("banktest/Content/Banks/In/Beta.wav", tone(330, 0.5), Buf());
+        writeFile("banktest/Banks/Own.wav", tone(440, 0.5), Buf()); { std::ofstream(dir + "/Content/Banks/Bad.wav") << "RIFFjunk"; }
+        auto has = [](Rig& r, int slot, const char* name) { return r.p->slots_.path(slot).find(name) != std::string::npos; };
+        auto turn = [](Rig& r, int n) { r.put(p_sbank, (float)n); r.run(0.6); };
+        std::vector<uint8_t> kept; int one = 0, two = 0;
+        {
+            Rig r; r.bare(); r.p->slots_.folder(dir); r.run(2.1); r.pick(P2); r.run(0.3);
+            two = r.p->getInt(TribalSamplez::prm(P2, oSmp)); one = r.p->getInt(TribalSamplez::prm(P1, oSmp));
+            check(r.text(p_sbank) == "None", "Sample Bank is at None for a built-in sound", 0);
+            turn(r, 1); check(has(r, two, "Alpha") && r.text(p_sbank) == "Alpha", "1 loads the first file into the chosen part's slot", 0);
+            r.clear(); r.hit(P2); r.run(0.3); check(rms(r.L) > 0.003, "and it sounds: rms %.3f", rms(r.L));
+            turn(r, 3); check(has(r, two, "Beta"), "a file in a folder inside", 0);
+            turn(r, 4); check(has(r, two, "Own") && r.text(p_sbank) == "Own", "a Banks folder straight in the plugin's folder", 0);
+            turn(r, 2); check(has(r, two, "Own") && r.p->slots_.text(Slots::TStatus).find("Cannot use") == 0, "a broken file changes nothing and says so", 0);
+            turn(r, 70); check(has(r, two, "Own") && r.text(p_sbank) == "--", "past the last file nothing changes", 0);
+            r.pick(P1); r.run(0.3); check(r.p->getInt(p_sbank) == 0 && !has(r, one, "Own"), "another part: the knob shows its slot, nothing loads", 0);
+            turn(r, 1); check(has(r, one, "Alpha") && has(r, two, "Own"), "and loads into that slot only", 0);
+            r.pick(P2); r.run(0.3); check(r.p->getInt(p_sbank) == 4 && has(r, two, "Own"), "back: the knob shows the first part's file", 0);
+            r.pick(kAccent); r.run(0.3); turn(r, 1); check(r.p->getInt(p_sbank) == 0 && has(r, two, "Own") && has(r, one, "Alpha"), "Accent has no slot: nothing loads", 0);
+            r.pick(P2); r.run(0.3); kept = r.save();
+        }
+        fs::remove(dir + "/Content/Banks/Bad.wav");                       // the files after it move down one
+        {
+            Rig r; r.p->slots_.folder(dir); r.load(kept); r.run(2.5);
+            check(has(r, two, "Own") && has(r, one, "Alpha") && r.p->getInt(p_sbank) == 3 && r.text(p_sbank) == "Own", "a project brings file and knob back, at its new number: %.0f", r.p->getInt(p_sbank));
+            r.p->slots_.setPath(two, "Content/Samples/nothing.wav"); r.run(0.6); check(r.p->getInt(p_sbank) == 0, "a file from elsewhere puts the knob at None", 0);
+        }
+        fs::remove_all(dir);
     }
     if (part(10))       // the sequencer: lengths, rolls, motion, song-less turns, MIDI notes
     {

@@ -87,7 +87,7 @@ public:
     {
         mpc::PluginInfo i;
         i.name = "Tribal Samplez"; i.vendor = "GreasyCratez"; i.uniqueId = MPC_FOURCC('T', 'r', 'S', 'm');
-        i.version = 1000; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;                       // 0.1.0
+        i.version = 1020; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;                       // 0.1.2
         return i;
     }
 
@@ -142,6 +142,7 @@ public:
     {
         char b[64] = "";
         const int n = (int)std::lround(v);
+        if (i == p_sbank) { out = slots_.bankText(n); return true; }
         if (i >= p_pad0 && i < p_pad0 + kSounds)
         {
             if (n >= gc::PadMap::kNone) out = "None";
@@ -342,6 +343,7 @@ private:
         {
             takeAll();
             halt(true); sampleStop();
+            bankKey_ = ~0u;
             cur_ = iv(p_pattern) - 1; queued_ = -1; extra_ = XNone; copied_ = undoOf_ = -1; quiet_ = 2; settle_ = true;
         }
         if (program >= 0)
@@ -1258,12 +1260,35 @@ private:
     }
     bool blink() const { return std::fmod(clock_, 0.4) < 0.22; }
 
+    // The Sample Bank knob: a file of the plugin's Banks folder goes into the chosen part's slot, as LOAD does. It follows that
+    // slot. The files themselves are read on the file thread (Slots.h).
+    void banksTick()
+    {
+        const float x = getNormalised(p_sbank);                 // past the lamps, so scan() does not look at it
+        norm_[p_sbank] = x; v_[p_sbank] = param(p_sbank).toPlain(x);
+        if (slots_.serial() != bankSerial_)                     // the list may be another one: the same number has another name
+        {
+            bankSerial_ = slots_.serial();
+            if (!dirty_[p_sbank]) { dirty_[p_sbank] = true; ++dirtyCount_[slow_[p_sbank]]; }
+        }
+        const int n = bankKnob_.turned(iv(p_sbank), quiet_ > 0, 10);
+        const int slot = part_ < kSounds ? iv(prm(part_, oSmp)) : -1;           // Accent has no sound
+        if (n == 0) slots_.bank(0, 0);
+        else if (n > 0) { if (slot < 0) { words(WOnlyLevel); bankKey_ = ~0u; } else slots_.bank(slot, n); }
+        if (!bankKnob_.idle()) return;
+        const uint32_t key = slot < 0 ? 0xFFFFFF00u : slots_.bankAt();
+        if (slot >= 0 && (int)((key >> 8) & 255) != slot) return;              // the file thread has not looked at this slot yet
+        if (key == bankKey_) return;
+        bankKey_ = key;
+        setValue(p_sbank, (float)(key & 255)); bankKnob_.set((int)(key & 255));
+    }
     void panel()                                        // about 80 times a second: knobs, faders, grid, dial, digits, lamps
     {
         const int it = nowItem(), slot = iv(p_songpos) - 1, p = part_;
         if (bv(p_follow) && run_ && !bv(p_rec) && at_[p] >= 0 && at_[p] / 16 + 1 != iv(p_view)) { setValue(p_view, (float)(at_[p] / 16 + 1)); refresh_ = true; }
         const int slot0 = p < kSounds ? iv(prm(p, oSmp)) : 0;
         slots_.look(slot0);
+        banksTick();
         const int ser = slots_.serial() * 4096 + p * 64 + slot0;            // any change of the files' texts, the part or its slot
         if (ser != seenText_)
         {
@@ -1374,6 +1399,7 @@ private:
     std::atomic<int> said_{0}, itemNow_{p_pattern}, shownItem_{0}, shownItem2_{0}, shownStep_{0}, shownAt_{0};
     unsigned seen_ = 0;
     int soundOf_[Count]; bool slow_[Count]; float norm_[Count] = {}, v_[Count] = {}, seenAt_[kLive] = {}; int moved_[kLive] = {}; bool dirty_[Count] = {}; int dirtyCount_[2] = {}, tell_[2] = {};
+    gcbanks::Knob bankKnob_; uint32_t bankKey_ = ~0u; int bankSerial_ = 0;
     float budget_ = 0, quiet_ = 2, copySound_[kPart] = {};
     double sr_ = 44100, bpm_ = 120, inc_ = 0.001, stepBeats_ = 0.25, pos_ = 0, anchor_ = 0, bound_ = 16, clock_ = 0, beatAge_ = -1, lastTap_ = -9, tapSum_ = 0.5, keyAt_ = -1;
     bool run_ = false, host_ = false, follows_ = false, restart_ = false, refresh_ = true, dialStale_ = true, sayNew_ = true, line_ = false, settle_ = false, accHeld_ = false, rollHeld_ = false;

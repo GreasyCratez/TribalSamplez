@@ -8,6 +8,7 @@
 // Copyright (c) 2026 GreasyCratez
 #pragma once
 #include "Files.h"
+#include "gc_banks.h"
 #include "ts_params.h"
 #include "ts_sounds.h"
 #include <atomic>
@@ -41,7 +42,7 @@ public:
         delete pending_.exchange(nullptr); delete retired_.exchange(nullptr);
         delete playing_; delete old_;
     }
-    void folder(const std::string& pluginDir) { dir_ = pluginDir; }
+    void folder(const std::string& pluginDir) { dir_ = pluginDir; shelf_.look(dir_); }
     void start() { if (!thread_.joinable()) thread_ = std::thread([this] { run(); }); }
     void stop()
     {
@@ -98,6 +99,11 @@ public:
     void command(uint32_t bits) { commands_.fetch_or(bits, std::memory_order_acq_rel); }
     void look(int slot) { slot_.store(slot, std::memory_order_relaxed); }
     int serial() const { return serial_.load(std::memory_order_acquire); }
+    // the Sample Bank knob: place n of the Banks folder into a slot (n 0: look in the folders again)
+    void bank(int slot, int n) { bankAsk_.store(slot << 8 | n, std::memory_order_release); }
+    // where the looked-at slot's file is on that knob: (changes of the slot) << 16 | slot << 8 | place
+    uint32_t bankAt() const { return bankAt_.load(std::memory_order_acquire); }
+    std::string bankText(int n) const { return shelf_.text(n); }
     const Sample* sample(int i) const { return playing_ && i >= 0 && i < kSlots ? playing_->s[i].get() : nullptr; }
     // takes a new set; sounds that left it are faded by drop() and their set goes back once no voice uses() them
     template <class Uses, class Drop> void take(Uses uses, Drop drop)
@@ -140,8 +146,10 @@ public:
         if (recState_.load(std::memory_order_acquire) == 2) writeRecording();
         const uint32_t c = commands_.exchange(0, std::memory_order_acq_rel);
         if (c) browse(c);
+        bankLoad();
         loadChanged();
         texts();
+        bankPlace();
         ready_.store(true, std::memory_order_release);
     }
 
@@ -163,6 +171,27 @@ private:
     {
         { std::lock_guard<std::mutex> lk(m_); if (text_[which] == s) return; text_[which] = s; }
         serial_.fetch_add(1, std::memory_order_acq_rel);
+    }
+    void bankLoad()
+    {
+        const int ask = bankAsk_.exchange(-1, std::memory_order_acq_rel);
+        if (ask < 0) return;
+        const int slot = ask >> 8, n = ask & 255;
+        if (n == 0) { if (shelf_.look(dir_)) serial_.fetch_add(1, std::memory_order_acq_rel); return; }
+        const std::string file = shelf_.path(n);
+        if (file.empty() || slot < 0 || slot >= kSlots) return;
+        Audio a;
+        if (!loadWav(file, 0.0f, kMaxSeconds, a)) { say(TStatus, "Cannot use " + fitText(stem(file), 20)); return; }
+        setPath(slot, file);
+        say(TStatus, "Slot " + std::to_string(slot + 1) + ": " + fitText(stem(file), 20));
+    }
+    void bankPlace()
+    {
+        const int i = slot_.load(std::memory_order_relaxed);
+        std::string p; uint32_t want;
+        { std::lock_guard<std::mutex> lk(m_); p = path_[i]; want = want_[i]; }
+        const int place = p.empty() || p[0] == '@' ? 0 : shelf_.find(p);
+        bankAt_.store((want & 0xFFFFu) << 16 | (uint32_t)i << 8 | (uint32_t)place, std::memory_order_release);
     }
     std::string fileOf(const std::string& p) const
     {
@@ -197,7 +226,8 @@ private:
                 for (int k = 0; k < kSlots && !s; ++k) if (k != i && key_[k] == key) s = have_[k];       // the same file twice is kept once
                 if (!s)
                 {
-                    const std::string file = fileOf(p);
+                    std::string file = fileOf(p);
+                    if (p[0] != '@' && (file.empty() || !fileExists(file))) { shelf_.look(dir_); file = shelf_.path(shelf_.find(p)); }     // the plugin was moved
                     Audio a;
                     if (file.empty() || !fileExists(file)) { missing = true; say(TStatus, "Missing: " + fitText(stem(p[0] == '@' ? p.substr(1) : p), 22)); }
                     else if (!loadWav(file, 0.0f, kMaxSeconds, a)) { missing = true; say(TStatus, "Cannot use " + fitText(stem(file), 20)); }
@@ -342,6 +372,9 @@ private:
     }
 
     std::string dir_ = ".";
+    gcbanks::Shelf shelf_{ gcbanks::wav };                 // look() and find() on the file thread (and in folder())
+    std::atomic<int> bankAsk_{-1};
+    std::atomic<uint32_t> bankAt_{0};
     mutable std::mutex m_;                                  // paths, texts
     std::string path_[kSlots], text_[kTexts];
     bool norm_[kSlots] = {}, missing_[kSlots] = {};

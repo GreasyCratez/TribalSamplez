@@ -6,7 +6,7 @@ src/ts_params.h for the engine. tools/make_skin.py and tools/bank.py import it.
 import json
 import pathlib
 
-VERSION = "0.1.0"
+VERSION = "0.1.2"
 UID = "TrSm"
 DESCRIPTION = (
     "Twelve-part sample drum machine with a 64-step sequencer: nine one-shot parts for your own WAV files, a slice part that cuts a loop over the "
@@ -53,7 +53,7 @@ LANES = STEP_LANES + [k[1] for k in KNOBS] + ["Dly Depth", "Dly Time", "FX Edit 
 SLANES = ["Pattern", "Repeats", "Tune Ofs"]
 
 # ---- the whole machine ------------------------------------------------------------------------------------------------------
-add("volume", "Volume", 0, 100, 80, unit="%")
+add("volume", "Volume", 0, 100, 56, unit="%")
 add("pattern", "Pattern", 1, 64, 1, "int")
 add("tempo", "Tempo", 19, 300, 19, "int")                                  # 19 = the MPC's tempo
 add("swing", "Swing", 50, 75, 50, "int", "%", group="sound")
@@ -194,6 +194,10 @@ lamp("sname", "Slot Name", 999)
 lamp("sinfo", "Slot Info", 999)
 lamp("smem", "Sample Memory", 999)
 lamp("rlamp", "Resample Lamp", 1)
+
+# 0.1.2: a file of the Banks folder on a knob, for hosts without a touch screen. 0 = none. Appended last: the order is permanent
+# (the id "bank" is the pattern bank's)
+add("sbank", "Sample Bank", 0, 99, 0, "int")
 
 ID = {p["id"]: i for i, p in enumerate(params)}
 SOUND = [i for i, p in enumerate(params) if p["group"] == "sound"]      # what a pattern keeps besides its steps
